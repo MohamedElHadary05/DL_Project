@@ -1,0 +1,21 @@
+# Required from-scratch baseline, retrained with the Milestone 2 recipe.
+# Same architecture and lr as cls_scratch_tuned.yaml; a scratch model sees
+# no ImageNet prior, so it needs many more epochs under heavy augmentation.
+model: scratch_cnn
+image_size: 128
+batch_size: 64
+lr: 0.0003
+weight_decay: 0.05
+dropout: 0.5
+label_smoothing: 0.1
+epochs: 120
+num_workers: 4
+seed: 42
+augmentation: heavy
+mixup_alpha: 0.2
+cutmix_alpha: 1.0
+mix_prob: 0.5
+ema_decay: 0.999
+warmup_epochs: 3
+clip_grad: 5.0
+early_stopping_patience: 25

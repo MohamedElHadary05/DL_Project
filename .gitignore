@@ -19,3 +19,6 @@ report/*.log
 report/*.out
 report/*.toc
 report/*.synctex.gz
+
+# Submission staging (zip + model copies for Google Drive)
+/submission/

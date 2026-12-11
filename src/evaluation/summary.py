@@ -16,7 +16,8 @@ def model_comparison(experiment="classification", out_path=EVAL_DIR / "model_com
         name = path.name.removesuffix("_test_metrics.json")
         if name.startswith("smoke"):
             continue
-        match = runs[runs["tags.mlflow.runName"] == name]
+        # ensembles / TTA are saved as "<run>+<run>" or "<run>_tta"
+        match = runs[runs["tags.mlflow.runName"] == name.split("+")[0].removesuffix("_tta")]
         run = match.iloc[0] if len(match) else pd.Series(dtype=object)
 
         def param(key, default=None):
@@ -24,6 +25,8 @@ def model_comparison(experiment="classification", out_path=EVAL_DIR / "model_com
             return default if value is None or pd.isna(value) else value
 
         test = json.loads(path.read_text())
+        if "test_accuracy" not in test:  # colorization / captioning results
+            continue
         rows.append({
             "run": name,
             "model": param("model"),

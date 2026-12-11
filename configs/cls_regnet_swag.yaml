@@ -1,0 +1,27 @@
+# Strongest option: RegNetY-16GF with SWAG weights (weakly supervised
+# pretraining on 3.6B Instagram images, then ImageNet at 384 px). Large-scale
+# pretraining is what lets published CUB models pass 90%. Needs a T4 or better;
+# lower batch_size if you run out of memory.
+model: regnet_y_16gf
+pretrained: true
+weights: IMAGENET1K_SWAG_E2E_V1
+freeze_stages: 1
+image_size: 384
+batch_size: 16
+lr: 0.0005
+encoder_lr: 0.00005
+weight_decay: 0.05
+dropout: 0.4
+label_smoothing: 0.1
+epochs: 20
+num_workers: 4
+seed: 42
+channels_last: true
+augmentation: heavy
+mixup_alpha: 0.2
+cutmix_alpha: 1.0
+mix_prob: 0.5
+ema_decay: 0.998
+warmup_epochs: 1
+clip_grad: 5.0
+early_stopping_patience: 6
