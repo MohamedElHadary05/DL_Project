@@ -28,10 +28,19 @@ class ScratchEncoder(nn.Module):
             blocks.append(conv_block(c_in, c_out))
             c_in = c_out
         self.blocks = nn.Sequential(*blocks)
+        self.stage_channels = list(widths)
         self.out_channels = c_in
 
     def forward(self, x):
         return self.blocks(x)
+
+    def forward_stages(self, x):
+        """Feature map after every block (shallow -> deep), for skip connections."""
+        feats = []
+        for block in self.blocks:
+            x = block(x)
+            feats.append(x)
+        return feats
 
 
 class Classifier(nn.Module):

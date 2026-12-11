@@ -8,13 +8,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-def plot_curves(history, path):
-    """Train vs val loss and accuracy per epoch."""
+def plot_curves(history, path, metric="Accuracy"):
+    """Train vs val loss and a second metric (history keys *_acc) per epoch."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     epochs = range(1, len(history["train_loss"]) + 1)
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-    for a, key, title in [(ax[0], "loss", "Loss"), (ax[1], "acc", "Accuracy")]:
+    for a, key, title in [(ax[0], "loss", "Loss"), (ax[1], "acc", metric)]:
         a.plot(epochs, history[f"train_{key}"], label="train")
         a.plot(epochs, history[f"val_{key}"], label="val")
         a.set_title(title)

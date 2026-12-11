@@ -41,6 +41,76 @@ side-by-side comparison on the same images), saved to `outputs/gradcam/`:
 
     python -m src.cli explain --task classification --checkpoint outputs/checkpoints/scratch.pt outputs/checkpoints/resnet18_finetune.pt
 
+## Milestone 2: fighting overfitting (Task 1 revisited)
+
+Milestone 1 models overfit (train/val gaps of 49 and 27 points). The Milestone 2
+configs add, all switchable from YAML:
+
+| Technique | Config key | Why |
+|---|---|---|
+| Heavy augmentation: RandomResizedCrop(0.25-1), TrivialAugmentWide, rotation, blur, RandomErasing | `augmentation: heavy` | many different views of each of the ~24 training images per class |
+| MixUp / CutMix | `mixup_alpha`, `cutmix_alpha`, `mix_prob` | the model cannot memorise single images |
+| Label smoothing, dropout, weight decay (not on norms/biases) | `label_smoothing`, `dropout`, `weight_decay` | less over-confident outputs, smaller weights |
+| Stochastic depth (ConvNeXt / EfficientNet) | `drop_path` | randomly drops residual blocks while training |
+| EMA of the weights | `ema_decay` | the averaged weights generalise better than the last step's |
+| Warm-up + per-step cosine lr, gradient clipping | `warmup_epochs`, `clip_grad` | protects the pretrained weights from the random head's early gradients |
+| Partial fine-tuning | `freeze_stages` | the first stages keep their generic ImageNet filters |
+| Early stopping | `early_stopping_patience` | stops once val accuracy stops improving |
+| Higher resolution, stronger backbones | `image_size`, `model`, `weights` | fine-grained field marks need pixels; better pretraining transfers better |
+
+Every run also logs `train_clean_accuracy` (training images without
+augmentation) and `generalization_gap` = clean train acc - val acc to MLflow:
+that is the overfitting number to report.
+
+| Config | Model | Notes |
+|---|---|---|
+| `configs/cls_resnet18_heavy.yaml` | ResNet-18, 224 px | Milestone 1 fine-tuning + the new recipe: the ablation that isolates its effect |
+| `configs/cls_scratch_heavy.yaml` | scratch CNN, 128 px | required from-scratch baseline with the new recipe |
+| `configs/cls_resnet50_448.yaml` | ResNet-50 (V2 weights), 448 px | |
+| `configs/cls_convnext_tiny_448.yaml` | ConvNeXt-Tiny, 448 px | recommended encoder for Tasks 2.1 / 2.2 |
+| `configs/cls_regnet_swag.yaml` | RegNetY-16GF, SWAG weights, 384 px | strongest option for >90% |
+
+Test-time augmentation (original + mirrored) and ensembles of several checkpoints:
+
+    python -m src.cli evaluate --task classification --checkpoint outputs/checkpoints/convnext_tiny_448.pt --tta
+    python -m src.cli evaluate --task classification --checkpoint outputs/checkpoints/a.pt outputs/checkpoints/b.pt --tta --name ensemble
+
+New augmentation figures (`outputs/eda/augmentation_heavy.png`, `mixup_cutmix.png`):
+
+    python -m src.visualization.aug_plots
+
+## Task 2.1: Colorization
+
+A U-Net whose encoder is the Task 1 classifier's encoder. It predicts the a/b
+channels of Lab colour space from the L (grayscale) channel. The decoder trains
+alone for the first epochs, then the encoder is fine-tuned at a 10x lower lr.
+
+    python -m src.cli train --task colorization --config configs/color_unet.yaml --encoder-checkpoint outputs/checkpoints/convnext_tiny_448.pt --run-name color_convnext
+    python -m src.cli evaluate --task colorization --checkpoint outputs/checkpoints/color_convnext.pt
+    python -m src.cli predict --task colorization --image path/to/bird.jpg --checkpoint outputs/checkpoints/color_convnext.pt
+
+Metrics: PSNR (dB) and MAE (0-255 pixel scale) on RGB, plus `psnr_gray`, the
+score of leaving the image gray (the baseline to beat). Sample grids
+(gray / output / ground truth) go to `outputs/colorization/`.
+
+## Task 2.2: Captioning
+
+The Task 1 encoder is frozen. Its feature grid (7x7 at 224 px) becomes visual
+tokens for a 3-layer Transformer decoder trained with teacher forcing. Decoding
+uses beam search with repeated-trigram blocking. The vocabulary is built from
+the train split only.
+
+    python -m src.cli train --task captioning --config configs/caption_transformer.yaml --encoder-checkpoint outputs/checkpoints/convnext_tiny_448.pt --run-name caption_convnext
+    python -m src.cli evaluate --task captioning --checkpoint outputs/checkpoints/caption_convnext.pt --beam-size 3
+    python -m src.cli predict --task captioning --image path/to/bird.jpg --checkpoint outputs/checkpoints/caption_convnext.pt
+
+Metrics: corpus BLEU-1..4 against all ~10 reference captions, and ROUGE-L.
+Every generated test caption is saved next to its references in
+`outputs/captioning/<run>_test_captions.csv`.
+
+Without `--encoder-checkpoint`, both tasks fall back to the ImageNet encoder in
+the config's `encoder:` entry.
+
 ## Hyperparameter tuning
 
 Grid search and random search over the scratch CNN, same budget and bounds

@@ -1,0 +1,28 @@
+# Task 2.2: captioning. The Task 1 encoder is FROZEN (as the brief requires);
+# only the Transformer decoder trains. Its 7x7 feature grid (224 px input)
+# becomes 49 visual tokens the decoder attends to while writing.
+task: captioning
+encoder_checkpoint: outputs/checkpoints/convnext_tiny_448.pt
+# Without a checkpoint, an ImageNet encoder is used instead:
+encoder: {model: resnet18, pretrained: true}
+image_size: 224
+batch_size: 32            # images per batch; each brings its ~10 captions
+max_len: 40               # tokens incl. <start>/<end> (95% of captions are < 30 words)
+min_word_freq: 5          # rarer words (mostly typos) -> <unk>
+d_model: 512
+nhead: 8
+num_layers: 3
+dim_ff: 2048
+dropout: 0.3
+label_smoothing: 0.1
+lr: 0.0003
+weight_decay: 0.01
+clip_grad: 1.0
+epochs: 25
+warmup_epochs: 1
+early_stopping_patience: 5
+monitor: bleu4
+beam_size: 3
+augment: true
+num_workers: 4
+seed: 42

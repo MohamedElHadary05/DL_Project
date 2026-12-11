@@ -44,3 +44,44 @@ class CubClassificationDataset(Dataset):
         if self.transform:
             img = self.transform(img)
         return img, label
+
+class CubImageDataset(Dataset):
+    """Images only (colorization). The transform must NOT normalize: the
+    trainer converts the [0, 1] RGB tensor to Lab itself."""
+
+    def __init__(self, hf_ds, indices, transform):
+        self.ds = hf_ds
+        self.indices = list(indices)
+        self.transform = transform
+
+    def __len__(self):
+        return len(self.indices)
+
+    def __getitem__(self, i):
+        return self.transform(self.ds[self.indices[i]]["image"].convert("RGB"))
+
+
+class CubCaptionDataset(Dataset):
+    """Image + all of its cleaned captions as token-id lists (captioning).
+
+    Returning every caption lets the trainer run the frozen encoder once per
+    image and reuse its features for all ~10 captions.
+    """
+
+    def __init__(self, hf_ds, indices, transform, vocab, max_len=40):
+        from src.data.captions import captions_for
+
+        self.ds = hf_ds
+        self.indices = list(indices)
+        self.transform = transform
+        self.vocab = vocab
+        self.captions = [captions_for(d) for d in hf_ds.select(self.indices)["description"]]
+        self.max_len = max_len
+
+    def __len__(self):
+        return len(self.indices)
+
+    def __getitem__(self, i):
+        img = self.transform(self.ds[self.indices[i]]["image"].convert("RGB"))
+        ids = [self.vocab.encode(c, self.max_len) for c in self.captions[i]]
+        return img, ids, i
