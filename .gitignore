@@ -22,3 +22,6 @@ report/*.synctex.gz
 
 # Submission staging (zip + model copies for Google Drive)
 /submission/
+
+# Kaggle downloads (results.zip extracted per notebook)
+/kaggle_results/
