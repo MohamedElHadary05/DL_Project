@@ -111,6 +111,15 @@ def cmd_explain(args):
         print(f"saved {plot_comparison(args.checkpoint, args.split, args.n, args.seed)}")
 
 
+def cmd_analyze(args):
+    from src.evaluation import analysis
+
+    analysis.NUM_WORKERS = args.num_workers
+    {"classification": analysis.analyse_classification,
+     "colorization": analysis.analyse_colorization,
+     "captioning": analysis.analyse_captioning}[args.task](args.checkpoint, args.limit_batches)
+
+
 def predict_classification(args, img):
     import torch
 
@@ -207,6 +216,14 @@ def main():
     explain.add_argument('--n', type=int, default=6, help='images per group')
     explain.add_argument('--seed', type=int, default=0, help='which images get picked')
     explain.set_defaults(func=cmd_explain)
+
+    analyze = sub.add_parser('analyze', help='why each model scores what it scores '
+                                             '(error types, baselines, speed)')
+    analyze.add_argument('--task', required=True, choices=TASKS)
+    analyze.add_argument('--checkpoint', required=True, nargs='+', help='models to compare')
+    analyze.add_argument('--num-workers', type=int, default=2, help='use 0 on Windows')
+    analyze.add_argument('--limit-batches', type=int, help='quick smoke test')
+    analyze.set_defaults(func=cmd_analyze)
 
     predict = sub.add_parser('predict', help='run a trained model on one image')
     predict.add_argument('--task', required=True, choices=TASKS)
