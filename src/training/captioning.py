@@ -107,12 +107,13 @@ def train_captioner(cfg, run_name=None):
                                     label_smoothing=cfg.get("label_smoothing", 0.1))
     stopper = EarlyStopping(cfg.get("early_stopping_patience"))
     monitor = cfg.get("monitor", "bleu4")
+    sign = -1 if monitor == "loss" else 1  # a lower loss is better, a higher BLEU is better
 
     run_name = run_name or f"caption_{enc_cfg['model']}_{time.strftime('%Y%m%d_%H%M%S')}"
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
     ckpt_path = CHECKPOINT_DIR / f"{run_name}.pt"
     history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
-    best = -1.0
+    best = float("-inf")
 
     mlflow.set_experiment(cfg.get("experiment", "captioning"))
     with mlflow.start_run(run_name=run_name):
@@ -132,11 +133,12 @@ def train_captioner(cfg, run_name=None):
             history["val_acc"].append(va["bleu4"])
             mlflow.log_metrics({"train_loss": tr_loss, **{f"val_{k}": v for k, v in va.items()}},
                                step=epoch)
-            improved = va[monitor] > best
+            score = sign * va[monitor]
+            improved = score > best
             if improved:
-                best = va[monitor]
+                best = score
                 torch.save({"task": "captioning", "cfg": cfg, "enc_cfg": enc_cfg,
-                            "vocab": vocab.itos, "epoch": epoch, f"val_{monitor}": best,
+                            "vocab": vocab.itos, "epoch": epoch, f"val_{monitor}": va[monitor],
                             "state_dict": {k: v for k, v in model.state_dict().items()
                                            if not k.startswith("encoder.")},
                             "encoder_state_dict": model.encoder.state_dict()}, ckpt_path)
@@ -144,12 +146,13 @@ def train_captioner(cfg, run_name=None):
                   f"val loss {va['loss']:.3f} BLEU-1 {va['bleu1']:.3f} BLEU-4 {va['bleu4']:.3f} "
                   f"ROUGE-L {va['rouge_l']:.3f}  ({time.time() - start:.0f}s)"
                   f"{'  *best' if improved else ''}")
-            if stopper.step(va[monitor]):
+            if stopper.step(score):
                 print(f"early stopping: no improvement for {stopper.patience} epochs")
                 break
 
         curves = plot_curves(history, Path("outputs/plots") / f"{run_name}_curves.png",
                              metric="val BLEU-4 (greedy)")
+        best *= sign
         mlflow.log_metric(f"best_val_{monitor}", best)
         mlflow.log_artifact(str(curves))
         if cfg.get("log_checkpoint", True):
