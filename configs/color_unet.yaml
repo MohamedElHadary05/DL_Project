@@ -1,0 +1,22 @@
+# Task 2.1: colorization U-Net on the Task 1 encoder.
+# encoder_checkpoint = the final classifier from Milestone 2 (change the path
+# to your best run). The encoder already knows bird parts, so it can guess
+# plumage colour from shape and texture.
+task: colorization
+encoder_checkpoint: outputs/checkpoints/convnext_tiny_448.pt
+# Without a checkpoint, an ImageNet encoder is used instead:
+encoder: {model: resnet18, pretrained: true}
+image_size: 224
+batch_size: 32
+lr: 0.001                  # decoder
+encoder_lr: 0.0001         # pretrained encoder: 10x smaller
+weight_decay: 0.0001
+freeze_encoder_epochs: 3   # train the random decoder first, then fine-tune all
+freeze_stages: 1
+max_width: 256
+dropout: 0.1
+epochs: 30
+warmup_epochs: 1
+early_stopping_patience: 8
+num_workers: 4
+seed: 42

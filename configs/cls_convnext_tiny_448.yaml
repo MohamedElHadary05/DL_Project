@@ -1,0 +1,25 @@
+# ConvNeXt-Tiny at 448 px with stochastic depth. Modern CNN (same FLOPs as
+# ResNet-50, +4 points ImageNet), and still a CNN, so the colorization U-Net
+# and Grad-CAM work on it unchanged.
+model: convnext_tiny
+pretrained: true
+drop_path: 0.2             # stochastic depth
+image_size: 448
+batch_size: 24
+lr: 0.0005
+encoder_lr: 0.0001
+weight_decay: 0.05
+dropout: 0.4
+label_smoothing: 0.1
+epochs: 30
+num_workers: 4
+seed: 42
+channels_last: true
+augmentation: heavy
+mixup_alpha: 0.2
+cutmix_alpha: 1.0
+mix_prob: 0.5
+ema_decay: 0.998
+warmup_epochs: 2
+clip_grad: 5.0
+early_stopping_patience: 8
