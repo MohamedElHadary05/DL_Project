@@ -67,13 +67,20 @@ that is the overfitting number to report.
 | `configs/cls_resnet18_heavy.yaml` | ResNet-18, 224 px | Milestone 1 fine-tuning + the new recipe: the ablation that isolates its effect |
 | `configs/cls_scratch_heavy.yaml` | scratch CNN, 128 px | required from-scratch baseline with the new recipe |
 | `configs/cls_resnet50_448.yaml` | ResNet-50 (V2 weights), 448 px | |
-| `configs/cls_convnext_tiny_448.yaml` | ConvNeXt-Tiny, 448 px | recommended encoder for Tasks 2.1 / 2.2 |
-| `configs/cls_regnet_swag.yaml` | RegNetY-16GF, SWAG weights, 384 px | strongest option for >90% |
+| `configs/cls_convnext_tiny_448.yaml` | ConvNeXt-Tiny, 448 px | 84.9% test (TTA); second encoder compared in Tasks 2.1 / 2.2 |
+| `configs/cls_regnet_swag.yaml` | RegNetY-16GF, SWAG weights, 384 px | best classifier: 89.5% test (TTA) |
 
 Test-time augmentation (original + mirrored) and ensembles of several checkpoints:
 
     python -m src.cli evaluate --task classification --checkpoint outputs/checkpoints/convnext_tiny_448.pt --tta
     python -m src.cli evaluate --task classification --checkpoint outputs/checkpoints/a.pt outputs/checkpoints/b.pt --tta --name ensemble
+
+Why does each model score what it scores? Error types (similar species or not),
+most confused pairs, every ensemble (chosen on val), accuracy vs input size,
+linear probes of the pretrained features, parameters / GMACs / latency. Tables
+and plots go to `outputs/analysis/` (add `--num-workers 0` on Windows):
+
+    python -m src.cli analyze --task classification --checkpoint outputs/checkpoints/scratch_heavy.pt outputs/checkpoints/resnet18_heavy.pt outputs/checkpoints/convnext_tiny_448.pt outputs/checkpoints/regnet_swag.pt
 
 New augmentation figures (`outputs/eda/augmentation_heavy.png`, `mixup_cutmix.png`):
 
@@ -88,6 +95,12 @@ alone for the first epochs, then the encoder is fine-tuned at a 10x lower lr.
     python -m src.cli train --task colorization --config configs/color_unet.yaml --encoder-checkpoint outputs/checkpoints/convnext_tiny_448.pt --run-name color_convnext
     python -m src.cli evaluate --task colorization --checkpoint outputs/checkpoints/color_convnext.pt
     python -m src.cli predict --task colorization --image path/to/bird.jpg --checkpoint outputs/checkpoints/color_convnext.pt
+
+The same with the RegNet encoder, then PSNR by how colourful the photo is and
+how saturated each model's output is:
+
+    python -m src.cli train --task colorization --config configs/color_unet.yaml --encoder-checkpoint outputs/checkpoints/regnet_swag.pt --run-name color_regnet
+    python -m src.cli analyze --task colorization --checkpoint outputs/checkpoints/color_convnext.pt outputs/checkpoints/color_regnet.pt
 
 Metrics: PSNR (dB) and MAE (0-255 pixel scale) on RGB, plus `psnr_gray`, the
 score of leaving the image gray (the baseline to beat). Sample grids
@@ -104,12 +117,26 @@ the train split only.
     python -m src.cli evaluate --task captioning --checkpoint outputs/checkpoints/caption_convnext.pt --beam-size 3
     python -m src.cli predict --task captioning --image path/to/bird.jpg --checkpoint outputs/checkpoints/caption_convnext.pt
 
+The same with the RegNet encoder, then the baselines that put BLEU in context
+(captions given to the wrong images, one fixed caption, a human) and colour-word
+precision:
+
+    python -m src.cli train --task captioning --config configs/caption_transformer.yaml --encoder-checkpoint outputs/checkpoints/regnet_swag.pt --run-name caption_regnet
+    python -m src.cli analyze --task captioning --checkpoint outputs/checkpoints/caption_convnext.pt outputs/checkpoints/caption_regnet.pt
+
 Metrics: corpus BLEU-1..4 against all ~10 reference captions, and ROUGE-L.
 Every generated test caption is saved next to its references in
 `outputs/captioning/<run>_test_captions.csv`.
 
 Without `--encoder-checkpoint`, both tasks fall back to the ImageNet encoder in
 the config's `encoder:` entry.
+
+## Training on Kaggle
+
+The Milestone 2 models were trained on a Kaggle T4 with the runner notebooks, which
+only call the CLI above: `kaggle_A_classification` (scratch, ResNet-18, ConvNeXt),
+`kaggle_B_regnet`, `kaggle_C_color_caption` (ConvNeXt encoder) and
+`kaggle_D_regnet_analysis` (RegNet encoder + model analysis).
 
 ## Hyperparameter tuning
 
@@ -131,9 +158,10 @@ Every run logs its config, per-epoch metrics, curves and checkpoint to MLflow. B
 
 ## Report
 
-The report is `report/report.docx` (a LaTeX version is in `report.tex`). Rebuild the
+The report is `report/report.docx` (`report.tex` is the old Milestone 1 version). Rebuild the
 figures from `outputs/` and MLflow, then the Word file (needs the `docx` npm package;
 open it in Word once to fill in the table of contents):
 
     python report/make_figures.py
+    python report/make_diagrams.py
     node report/make_docx.js
