@@ -472,6 +472,9 @@ const CONTENT = [
     "**Single seed.** Every result comes from one run (seed 42); we did not measure run-to-run variance.",
   ]],
 
+  ["h1", "Team Contributions", "team"],
+  ["p", "All three members worked together on the same laptop on every part."],
+
   ["refs", [
     "C. Wah, S. Branson, P. Welinder, P. Perona and S. Belongie. The Caltech-UCSD Birds-200-2011 Dataset. Technical Report CNS-TR-2011-001, California Institute of Technology, 2011.",
     "S. Reed, Z. Akata, H. Lee and B. Schiele. Learning Deep Representations of Fine-Grained Visual Descriptions. In *CVPR*, 2016.",
