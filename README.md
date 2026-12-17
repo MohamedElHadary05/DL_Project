@@ -1,6 +1,23 @@
 # From Pixels to Language - CSE 485/488 Deep Learning
 
-Environment and dataset setup: see [SETUP.md](SETUP.md).
+One visual encoder, three tasks on CUB-200-2011: bird species classification, colorization of
+gray photos and caption generation. Environment and dataset setup: see [SETUP.md](SETUP.md).
+The full report is [report/report.pdf](report/report.pdf).
+
+## Results (official test split, 5,793 images)
+
+| Task | Model | Result |
+|---|---|---|
+| Classification | scratch CNN | 49.6% top-1 |
+| | ResNet-18 | 75.5% (77.1% with TTA) |
+| | ConvNeXt-Tiny | 84.8% (84.9% with TTA) |
+| | **RegNetY-16GF (final)** | **89.3% (89.5% with TTA)**, 98.2% top-5 |
+| Colorization | leaving the photo gray | 22.68 dB PSNR |
+| | U-Net, ConvNeXt encoder | 24.76 dB, MAE 11.12 |
+| | **U-Net, RegNet encoder (final)** | **25.21 dB, MAE 10.62** |
+| Captioning | one fixed caption for all photos | 0.575 BLEU-4 |
+| | Transformer, ConvNeXt encoder | 0.678 BLEU-4, 0.755 ROUGE-L |
+| | **Transformer, RegNet encoder (final)** | **0.686 BLEU-4, 0.758 ROUGE-L** |
 
 ## Task 1: Classification
 
@@ -124,6 +141,9 @@ precision:
     python -m src.cli train --task captioning --config configs/caption_transformer.yaml --encoder-checkpoint outputs/checkpoints/regnet_swag.pt --run-name caption_regnet
     python -m src.cli analyze --task captioning --checkpoint outputs/checkpoints/caption_convnext.pt outputs/checkpoints/caption_regnet.pt
 
+`configs/caption_transformer_loss.yaml` is the same model with one change: the best epoch
+is chosen by validation loss instead of validation BLEU-4 (`monitor: loss`).
+
 Metrics: corpus BLEU-1..4 against all ~10 reference captions, and ROUGE-L.
 Every generated test caption is saved next to its references in
 `outputs/captioning/<run>_test_captions.csv`.
@@ -135,8 +155,9 @@ the config's `encoder:` entry.
 
 The Milestone 2 models were trained on a Kaggle T4 with the runner notebooks, which
 only call the CLI above: `kaggle_A_classification` (scratch, ResNet-18, ConvNeXt),
-`kaggle_B_regnet`, `kaggle_C_color_caption` (ConvNeXt encoder) and
-`kaggle_D_regnet_analysis` (RegNet encoder + model analysis).
+`kaggle_B_regnet`, `kaggle_C_color_caption` (ConvNeXt encoder),
+`kaggle_D_regnet_analysis` (RegNet encoder + model analysis) and `kaggle_E_caption_loss`
+(captioning with the best epoch chosen by validation loss).
 
 ## Hyperparameter tuning
 
@@ -164,4 +185,5 @@ open it in Word once to fill in the table of contents):
 
     python report/make_figures.py
     python report/make_diagrams.py
+    python -m report.make_figures_m2
     node report/make_docx.js
